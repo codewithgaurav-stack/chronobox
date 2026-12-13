@@ -1,12 +1,14 @@
 import mongoose from "mongoose";
-import { env } from "./env.js";
 
-export async function connectDB() {
-  try {
-    await mongoose.connect(env.mongoUri);
-    console.log("MongoDB connected");
-  } catch (error) {
-    console.error("MongoDB connection failed:", error.message);
-    process.exit(1);
+export async function connectDB(uri) {
+  const mongoUri = uri || process.env.MONGODB_URI || process.env.MONGO_URI;
+  if (!mongoUri) {
+    throw new Error("MongoDB connection URI is missing in environment variables");
   }
+
+  await mongoose.connect(mongoUri, {
+    serverSelectionTimeoutMS: 10000,
+  });
+
+  console.log("MongoDB connected");
 }
