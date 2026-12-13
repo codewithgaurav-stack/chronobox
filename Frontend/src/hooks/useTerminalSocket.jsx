@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-const WS_BASE = import.meta.env.VITE_WS_URL || "ws://localhost:5000";
+const WS_BASE = import.meta.env.VITE_WS_URL || "wss://chronobox-backend.onrender.com";
 
 export function useTerminalSocket(sessionId, onEvent) {
   const [connected, setConnected] = useState(false);

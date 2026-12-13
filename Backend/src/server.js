@@ -14,7 +14,7 @@ const allowedOrigins = rawClientUrls
 app.use(
   cors({
     origin(origin, callback) {
-      // Allow same-origin / server-to-server / Postman / curl requests without Origin header
+      // Allow requests without Origin header (curl, server-to-server, health checks)
       if (!origin) return callback(null, true);
 
       const normalizedOrigin = origin.replace(/\/$/, "");
