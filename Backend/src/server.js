@@ -1,18 +1,21 @@
-import http from "http";
-import app from "./app.js";
-import { connectDB } from "./config/db.js";
-import { env } from "./config/env.js";
-import { attachTerminalSocket } from "./sockets/terminalSocket.js";
+import express from "express";
+import cors from "cors";
 
-async function startServer() {
-  await connectDB();
+const app = express();
 
-  const server = http.createServer(app);
-  attachTerminalSocket(server);
+const rawClientUrl =
+  process.env.CLIENT_URL || "https://chronobox-frontend.onrender.com";
+const allowedOrigin = rawClientUrl.replace(/\/$/, "");
 
-  server.listen(env.port, () => {
-    console.log(`ChronoBox server running on http://localhost:${env.port}`);
-  });
-}
+app.use(
+  cors({
+    origin: allowedOrigin,
+    credentials: true,
+  })
+);
 
-startServer();
+app.use(express.json());
+
+// ...baaki routes yahan rahenge
+
+export default app;

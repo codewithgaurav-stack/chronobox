@@ -1,5 +1,9 @@
 import { WebSocketServer } from "ws";
 
+const CLIENT_URL = (
+  process.env.CLIENT_URL || "https://chronobox-frontend.onrender.com"
+).replace(/\/$/, "");
+
 const sessionSubscribers = new Map(); // sessionId -> Set<WebSocket>
 
 function subscribeClient(ws, sessionId) {
@@ -32,7 +36,7 @@ export function attachTerminalSocket(httpServer) {
     ws.subscribedSessions = new Set();
 
     try {
-      const url = new URL(req.url || "/", "http://localhost");
+      const url = new URL(req.url || "/", CLIENT_URL);
       const initialSessionId = url.searchParams.get("sessionId");
       if (initialSessionId) {
         subscribeClient(ws, initialSessionId);
