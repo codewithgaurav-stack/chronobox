@@ -22,14 +22,13 @@ export async function createSession(req, res, next) {
     });
 
     const rootNode = await createRootNode(session._id, session.prompt);
+    session.rootNodeId = rootNode._id;
+    session.currentNodeId = rootNode._id;
+    await session.save();
 
     res.status(201).json({
       success: true,
-      session: {
-        ...session.toObject(),
-        rootNodeId: rootNode._id,
-        currentNodeId: rootNode._id,
-      },
+      session: session.toObject(),
       rootNode,
     });
   } catch (err) {
@@ -136,6 +135,9 @@ export async function runCustomSandboxCode(req, res, next) {
         },
       });
 
+      session.currentNodeId = blockedNode._id;
+      await session.save();
+
       const msg = `AST BLOCKED code: ${astResult.violations
         .map((v) => v.message)
         .join("; ")}`;
@@ -201,6 +203,9 @@ export async function runCustomSandboxCode(req, res, next) {
     execNode.executionResult = execResult;
     execNode.phase = execResult.ok ? "observe" : "fix";
     await execNode.save();
+
+    session.currentNodeId = execNode._id;
+    await session.save();
 
     if (execResult.stdout) {
       await AgentLog.create({

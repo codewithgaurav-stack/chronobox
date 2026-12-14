@@ -8,7 +8,13 @@ import { generateNextAction } from "./llmClient.js";
 import { parseAgentAction } from "./toolSchemas.js";
 
 async function recordLog(sessionId, nodeId, level, message, onEvent) {
-  const doc = await AgentLog.create({ sessionId, nodeId, level, message });
+  let doc = null;
+  try {
+    doc = await AgentLog.create({ sessionId, nodeId, level, message });
+  } catch (err) {
+    console.error("Failed to persist AgentLog:", err.message);
+  }
+
   if (typeof onEvent === "function") {
     onEvent({
       type: "log",
@@ -16,7 +22,7 @@ async function recordLog(sessionId, nodeId, level, message, onEvent) {
       nodeId: nodeId ? String(nodeId) : null,
       level,
       message,
-      createdAt: doc.createdAt,
+      createdAt: doc?.createdAt || new Date(),
     });
   }
   return doc;
@@ -63,7 +69,13 @@ export async function runAgentLoop(sessionId, onEvent = null) {
           phase: "observe",
           code: "",
           thought: action.summary || action.thought || "Finished",
-          executionResult: { ok: true, exitCode: 0, timedOut: false, stdout: action.summary || "", stderr: "" },
+          executionResult: {
+            ok: true,
+            exitCode: 0,
+            timedOut: false,
+            stdout: action.summary || "",
+            stderr: "",
+          },
         });
         parentNodeId = doneNode._id;
 
@@ -104,7 +116,9 @@ export async function runAgentLoop(sessionId, onEvent = null) {
             exitCode: 1,
             timedOut: false,
             stdout: "",
-            stderr: astResult.violations.map((v) => `[${v.rule}] Line ${v.line}: ${v.message}`).join("\n"),
+            stderr: astResult.violations
+              .map((v) => `[${v.rule}] Line ${v.line}: ${v.message}`)
+              .join("\n"),
           },
         });
         parentNodeId = blockedNode._id;
@@ -126,14 +140,16 @@ export async function runAgentLoop(sessionId, onEvent = null) {
       // 2. Token Bucket rate limit check
       const rateStatus = sandboxRateLimiter.consume(String(sessionId), 1);
       if (!rateStatus.allowed) {
+        const waitMs = Math.min(Number(rateStatus.retryAfterMs) || 1000, 2000);
         await recordLog(
           sessionId,
           parentNodeId,
           "warn",
-          `Rate limit reached. Retry after ${rateStatus.retryAfterMs}ms`,
+          `Rate limit reached. Waiting ${waitMs}ms before retry...`,
           onEvent
         );
-        await new Promise((r) => setTimeout(r, Math.min(rateStatus.retryAfterMs, 2000)));
+        await new Promise((r) => setTimeout(r, waitMs));
+        continue;
       }
 
       // 3. Execute inside isolated Docker container
@@ -146,7 +162,13 @@ export async function runAgentLoop(sessionId, onEvent = null) {
         astResult,
       });
 
-      await recordLog(sessionId, execNode._id, "info", "Executing code in isolated Docker container...", onEvent);
+      await recordLog(
+        sessionId,
+        execNode._id,
+        "info",
+        "Executing code in isolated Docker container...",
+        onEvent
+      );
 
       const execResult = await runInDockerSandbox(action.code, {
         onStdout: (chunk) => {
@@ -207,7 +229,13 @@ export async function runAgentLoop(sessionId, onEvent = null) {
       status: "failed",
       currentNodeId: parentNodeId,
     });
-    await recordLog(sessionId, parentNodeId, "error", `Max steps (${maxSteps}) reached without clean completion.`, onEvent);
+    await recordLog(
+      sessionId,
+      parentNodeId,
+      "error",
+      `Max steps (${maxSteps}) reached without clean completion.`,
+      onEvent
+    );
     if (typeof onEvent === "function") {
       onEvent({ type: "session_status", sessionId: String(sessionId), status: "failed" });
     }

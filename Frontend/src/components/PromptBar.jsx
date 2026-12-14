@@ -32,8 +32,9 @@ export default function PromptBar({
 
   function handleSubmit(e) {
     e.preventDefault();
-    if (!prompt.trim() || isRunning) return;
-    onStartTask(prompt.trim(), maxRetries);
+    const trimmed = prompt.trim();
+    if (!trimmed || isRunning) return;
+    onStartTask?.(trimmed, maxRetries);
   }
 
   return (
@@ -63,14 +64,18 @@ export default function PromptBar({
           </select>
         </label>
 
-        <button type="submit" className="btn-primary" disabled={isRunning || !prompt.trim()}>
+        <button
+          type="submit"
+          className="btn-primary"
+          disabled={isRunning || !prompt.trim()}
+        >
           {isRunning || sessionStatus === "running" ? "Running..." : "Run Agent"}
         </button>
 
         <button
           type="button"
           className="btn-secondary"
-          onClick={onResetSession}
+          onClick={() => onResetSession?.()}
           disabled={isRunning}
         >
           New Session
@@ -79,13 +84,13 @@ export default function PromptBar({
 
       <div className="preset-strip">
         <span className="muted">Quick Sandbox / AST Presets:</span>
-        {PRESET_SNIPPETS.map((preset) => (
+        {PRESET_SNIPPETS.map((preset, idx) => (
           <button
-            key={preset.label}
+            key={`${preset.label}-${idx}`}
             type="button"
             className="btn-preset"
             disabled={isRunning}
-            onClick={() => onRunPreset(preset)}
+            onClick={() => onRunPreset?.(preset)}
           >
             {preset.label}
           </button>

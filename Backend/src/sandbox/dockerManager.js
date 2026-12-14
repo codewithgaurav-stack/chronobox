@@ -2,12 +2,19 @@ import { spawn } from "child_process";
 
 function runLocalNodeFallback(code, { timeoutMs = 5000, onStdout, onStderr, startedAt }) {
   return new Promise((resolve) => {
+    const safeEnv = {
+      PATH: process.env.PATH || "",
+      ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
+      ...(process.env.TEMP ? { TEMP: process.env.TEMP } : {}),
+      ...(process.env.TMP ? { TMP: process.env.TMP } : {}),
+    };
+
     const child = spawn(
       process.execPath,
-      ["--permission", "--input-type=module", "-e", code],
+      ["--input-type=module", "-e", code],
       {
         stdio: ["ignore", "pipe", "pipe"],
-        env: {},
+        env: safeEnv,
       }
     );
 
@@ -15,6 +22,13 @@ function runLocalNodeFallback(code, { timeoutMs = 5000, onStdout, onStderr, star
     let stderr = "";
     let timedOut = false;
     let settled = false;
+
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(result);
+    };
 
     const timer = setTimeout(() => {
       timedOut = true;
@@ -34,10 +48,7 @@ function runLocalNodeFallback(code, { timeoutMs = 5000, onStdout, onStderr, star
     });
 
     child.on("error", (err) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      resolve({
+      finish({
         ok: false,
         mode: "local-fallback",
         durationMs: Date.now() - startedAt,
@@ -49,15 +60,11 @@ function runLocalNodeFallback(code, { timeoutMs = 5000, onStdout, onStderr, star
     });
 
     child.on("close", (exitCode) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-
       if (timedOut) {
         stderr = `${stderr}\nExecution timed out after ${timeoutMs}ms`.trim();
       }
 
-      resolve({
+      finish({
         ok: !timedOut && exitCode === 0,
         mode: "local-fallback",
         durationMs: Date.now() - startedAt,
@@ -113,6 +120,13 @@ export function runInDockerSandbox(
     let timedOut = false;
     let settled = false;
 
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(result);
+    };
+
     const timer = setTimeout(() => {
       timedOut = true;
       spawn("docker", ["rm", "-f", containerName], { stdio: "ignore" });
@@ -131,10 +145,6 @@ export function runInDockerSandbox(
     });
 
     child.on("error", async (err) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-
       if (err.code === "ENOENT") {
         const fallbackResult = await runLocalNodeFallback(code, {
           timeoutMs,
@@ -142,11 +152,10 @@ export function runInDockerSandbox(
           onStderr,
           startedAt,
         });
-        resolve(fallbackResult);
-        return;
+        return finish(fallbackResult);
       }
 
-      resolve({
+      finish({
         ok: false,
         mode: "docker",
         durationMs: Date.now() - startedAt,
@@ -157,16 +166,29 @@ export function runInDockerSandbox(
       });
     });
 
-    child.on("close", (exitCode) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
+    child.on("close", async (exitCode) => {
+      const dockerDaemonUnavailable =
+        !timedOut &&
+        exitCode !== 0 &&
+        /cannot connect to the docker daemon|is the docker daemon running|error during connect/i.test(
+          stderr
+        );
+
+      if (dockerDaemonUnavailable) {
+        const fallbackResult = await runLocalNodeFallback(code, {
+          timeoutMs,
+          onStdout,
+          onStderr,
+          startedAt,
+        });
+        return finish(fallbackResult);
+      }
 
       if (timedOut) {
         stderr = `${stderr}\nExecution timed out after ${timeoutMs}ms`.trim();
       }
 
-      resolve({
+      finish({
         ok: !timedOut && exitCode === 0,
         mode: "docker",
         durationMs: Date.now() - startedAt,

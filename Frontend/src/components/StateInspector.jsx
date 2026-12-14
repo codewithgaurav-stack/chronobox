@@ -12,15 +12,22 @@ export default function StateInspector({ node, parentNode }) {
     );
   }
 
-  const codeDiff = computeLineDiff(parentNode?.code || "", node.code || "");
+  const rawDiff = computeLineDiff(
+    String(parentNode?.code || ""),
+    String(node.code || "")
+  );
+  const codeDiff = Array.isArray(rawDiff) ? rawDiff : [];
   const exec = node.executionResult || {};
+  const violations = Array.isArray(node.astResult?.violations)
+    ? node.astResult.violations
+    : [];
 
   return (
     <section className="panel inspector-panel">
       <div className="panel-header">
         <h2>State Inspector</h2>
         <span className="muted">
-          Phase: <strong>{node.phase}</strong> • Depth: {node.depth}
+          Phase: <strong>{node.phase || "unknown"}</strong> • Depth: {node.depth ?? 0}
         </span>
       </div>
 
@@ -53,11 +60,18 @@ export default function StateInspector({ node, parentNode }) {
           <div className="inspector-block alert-block">
             <div className="block-label">AST Security Violations</div>
             <ul className="violation-list">
-              {(node.astResult.violations || []).map((v, idx) => (
-                <li key={idx}>
-                  <strong>[{v.rule}]</strong> Line {v.line}: {v.message}
+              {violations.length > 0 ? (
+                violations.map((v, idx) => (
+                  <li key={idx}>
+                    <strong>[{v?.rule || "AST_RULE"}]</strong> Line {v?.line ?? "?"}:{" "}
+                    {v?.message || "Security violation detected"}
+                  </li>
+                ))
+              ) : (
+                <li>
+                  <strong>[AST_RULE]</strong> Execution blocked by static AST guard.
                 </li>
-              ))}
+              )}
             </ul>
           </div>
         )}
@@ -84,9 +98,9 @@ export default function StateInspector({ node, parentNode }) {
             <div className="block-label">Code Diff vs Parent</div>
             <div className="diff-list">
               {codeDiff.map((d, i) => (
-                <div key={i} className={`diff-row diff-${d.type}`}>
-                  <span>L{d.line}: </span>
-                  <span>{d.after || "(removed)"}</span>
+                <div key={i} className={`diff-row diff-${d?.type || "change"}`}>
+                  <span>L{d?.line ?? i + 1}: </span>
+                  <span>{d?.after ?? "(removed)"}</span>
                 </div>
               ))}
             </div>

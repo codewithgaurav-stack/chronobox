@@ -1,15 +1,30 @@
-const API_BASE = import.meta.env.VITE_API_URL || "https://chronobox-backend.onrender.com";
+const RAW_API_BASE =
+  import.meta.env.VITE_API_URL || "https://chronobox-backend.onrender.com";
+const API_BASE = RAW_API_BASE.replace(/\/+$/, "");
 
 async function request(path, options = {}) {
   const res = await fetch(`${API_BASE}${path}`, {
     headers: { "Content-Type": "application/json", ...(options.headers || {}) },
     ...options,
   });
-  const data = await res.json();
-  if (!res.ok || data.success === false) {
-    throw new Error(data.message || `Request failed (${res.status})`);
+
+  const rawText = await res.text();
+  let data = null;
+  if (rawText) {
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      data = null;
+    }
   }
-  return data;
+
+  if (!res.ok || data?.success === false) {
+    throw new Error(
+      data?.message || rawText || `Request failed (${res.status})`
+    );
+  }
+
+  return data ?? {};
 }
 
 export function createSandboxSession(prompt, maxRetries = 4) {

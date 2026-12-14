@@ -1,4 +1,6 @@
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
@@ -294,6 +296,7 @@ button:disabled {
   gap: 10px;
 }
 
+.panel-header h2,
 .panel-header h3 {
   margin: 0;
   font-size: 0.94rem;
@@ -307,6 +310,8 @@ button:disabled {
 
 .tree-canvas,
 .terminal-body,
+.terminal-output,
+.inspector-body,
 .inspector-panel {
   padding: 12px 14px;
   overflow-y: auto;
@@ -444,7 +449,8 @@ button:disabled {
   word-break: break-word;
 }
 
-.log-tag {
+.log-tag,
+.log-level {
   margin-right: 6px;
   font-weight: 700;
 }

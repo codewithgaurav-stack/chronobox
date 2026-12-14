@@ -1,35 +1,25 @@
-import express from "express";
-import cors from "cors";
+import http from "node:http";
+import app from "./app.js";
+import { env } from "./config/env.js";
+import { connectDB } from "./config/db.js";
+import { attachTerminalSocket } from "./sockets/terminalSocket.js";
 
-const app = express();
+const PORT = Number(env.port || process.env.PORT || 5000);
 
-const DEFAULT_CLIENT_URL = "https://chronobox-frontend.onrender.com";
+const startServer = async () => {
+  try {
+    await connectDB();
 
-const rawClientUrls = process.env.CLIENT_URL || DEFAULT_CLIENT_URL;
-const allowedOrigins = rawClientUrls
-  .split(",")
-  .map((url) => url.trim().replace(/\/$/, ""))
-  .filter(Boolean);
+    const server = http.createServer(app);
+    attachTerminalSocket(server);
 
-app.use(
-  cors({
-    origin(origin, callback) {
-      // Allow requests without Origin header (curl, server-to-server, health checks)
-      if (!origin) return callback(null, true);
+    server.listen(PORT, () => {
+      console.log(`ChronoBox backend listening on port ${PORT}`);
+    });
+  } catch (error) {
+    console.error("Failed to start ChronoBox server:", error);
+    process.exit(1);
+  }
+};
 
-      const normalizedOrigin = origin.replace(/\/$/, "");
-      if (allowedOrigins.includes(normalizedOrigin)) {
-        return callback(null, true);
-      }
-
-      return callback(new Error(`CORS blocked for origin: ${origin}`));
-    },
-    credentials: true,
-  })
-);
-
-app.use(express.json());
-
-// ...baaki routes yahan rahenge
-
-export default app;
+startServer();

@@ -5,7 +5,17 @@ export default function SecurityBadge({
   rateLimit,
 }) {
   const astSafe = selectedNode?.astResult?.safe ?? true;
-  const violationsCount = selectedNode?.astResult?.violations?.length ?? 0;
+  const rawViolationsCount = Array.isArray(selectedNode?.astResult?.violations)
+    ? selectedNode.astResult.violations.length
+    : 0;
+  const violationsCount = astSafe ? 0 : Math.max(1, rawViolationsCount);
+
+  const hasValidRateLimit =
+    rateLimit &&
+    typeof rateLimit.tokens === "number" &&
+    Number.isFinite(rateLimit.tokens) &&
+    typeof rateLimit.capacity === "number" &&
+    Number.isFinite(rateLimit.capacity);
 
   return (
     <div className="security-strip">
@@ -21,7 +31,7 @@ export default function SecurityBadge({
         AST Guard: {astSafe ? "PASS" : `BLOCKED (${violationsCount})`}
       </span>
 
-      {rateLimit && (
+      {hasValidRateLimit && (
         <span className="pill pill-neutral">
           Tokens: {rateLimit.tokens}/{rateLimit.capacity}
         </span>

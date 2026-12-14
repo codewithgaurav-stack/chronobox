@@ -31,15 +31,15 @@ export default function SandboxWorkspace() {
     if (!sid) return;
     const data = await fetchTimelineTree(sid);
     setTreeRoot(data.root || null);
-    setFlatNodes(data.nodes || []);
+    setFlatNodes(Array.isArray(data.nodes) ? data.nodes : []);
     return data;
   }, []);
 
   const refreshSession = useCallback(async (sid) => {
     if (!sid) return;
     const data = await fetchSessionDetails(sid);
-    setSession(data.session);
-    setLogs(data.logs || []);
+    setSession(data.session || null);
+    setLogs(Array.isArray(data.logs) ? data.logs : []);
     setRateLimit(data.rateLimit || null);
     if (data.session?.status !== "running") {
       setIsRunning(false);
@@ -48,7 +48,7 @@ export default function SandboxWorkspace() {
 
   const handleWsEvent = useCallback(
     async (event) => {
-      if (!session?._id || event.sessionId !== String(session._id)) return;
+      if (!session?._id || !event || event.sessionId !== String(session._id)) return;
 
       if (event.type === "log") {
         setLogs((prev) => [...prev, event]);
@@ -56,8 +56,9 @@ export default function SandboxWorkspace() {
         setLiveChunks((prev) => [...prev, event]);
       } else if (event.type === "node_created") {
         await refreshTree(session._id);
-        if (event.node?._id) {
-          setSelectedNodeId(String(event.node._id));
+        const createdId = event.node?._id || event.node?.id;
+        if (createdId) {
+          setSelectedNodeId(String(createdId));
         }
       } else if (event.type === "session_status") {
         setSession((prev) => (prev ? { ...prev, status: event.status } : prev));
@@ -66,7 +67,10 @@ export default function SandboxWorkspace() {
       } else if (event.type === "rewind") {
         await refreshTree(session._id);
         await refreshSession(session._id);
-        setSelectedNodeId(String(event.currentNodeId));
+        const targetId = event.currentNodeId || event.nodeId;
+        if (targetId) {
+          setSelectedNodeId(String(targetId));
+        }
       }
     },
     [session?._id, refreshTree, refreshSession]
@@ -75,14 +79,16 @@ export default function SandboxWorkspace() {
   const { connected } = useTerminalSocket(session?._id, handleWsEvent);
 
   useEffect(() => {
-    const node = flatNodes.find((n) => String(n._id || n.id) === String(selectedNodeId));
+    const node = flatNodes.find(
+      (n) => String(n._id || n.id) === String(selectedNodeId)
+    );
     if (!session?._id || !node) {
       setDiff(null);
       return;
     }
 
     fetchNodeDiff(session._id, node.parentId || "", node._id || node.id)
-      .then((res) => setDiff(res.diff))
+      .then((res) => setDiff(res?.diff ?? null))
       .catch(() => setDiff(null));
   }, [session?._id, selectedNodeId, flatNodes]);
 
@@ -98,20 +104,26 @@ export default function SandboxWorkspace() {
         activeSession = created.session;
         setSession(activeSession);
         setLogs([]);
-        setSelectedNodeId(String(created.rootNode._id));
+        const rootId = created.rootNode?._id || created.rootNode?.id;
+        if (rootId) {
+          setSelectedNodeId(String(rootId));
+        }
         await refreshTree(activeSession._id);
       }
 
       await triggerAgentRun(activeSession._id);
       await refreshSession(activeSession._id);
     } catch (err) {
-      setErrorBanner(err.message);
+      setErrorBanner(err?.message || "Failed to run agent task");
       setIsRunning(false);
     }
   }
 
   async function handleRunPreset(preset) {
+    if (isRunning) return;
     setErrorBanner("");
+    setIsRunning(true);
+
     try {
       let activeSession = session;
       if (!activeSession?._id) {
@@ -119,23 +131,33 @@ export default function SandboxWorkspace() {
         activeSession = created.session;
         setSession(activeSession);
         setLogs([]);
-        setSelectedNodeId(String(created.rootNode._id));
+        const rootId = created.rootNode?._id || created.rootNode?.id;
+        if (rootId) {
+          setSelectedNodeId(String(rootId));
+        }
       }
 
-      const res = await runCustomCode(activeSession._id, preset.code, preset.thought);
-      if (res.rateLimit) setRateLimit(res.rateLimit);
+      const res = await runCustomCode(
+        activeSession._id,
+        preset.code,
+        preset.thought
+      );
+      if (res?.rateLimit) setRateLimit(res.rateLimit);
       await refreshTree(activeSession._id);
       await refreshSession(activeSession._id);
-      if (res.node?._id) {
-        setSelectedNodeId(String(res.node._id));
+      const nextNodeId = res?.node?._id || res?.node?.id;
+      if (nextNodeId) {
+        setSelectedNodeId(String(nextNodeId));
       }
     } catch (err) {
-      setErrorBanner(err.message);
+      setErrorBanner(err?.message || "Failed to execute preset");
+    } finally {
+      setIsRunning(false);
     }
   }
 
   async function handleRewindNode(nodeId) {
-    if (!session?._id || isRunning) return;
+    if (!session?._id || isRunning || !nodeId) return;
     setErrorBanner("");
     try {
       await rewindToStateNode(session._id, nodeId);
@@ -143,7 +165,7 @@ export default function SandboxWorkspace() {
       await refreshTree(session._id);
       await refreshSession(session._id);
     } catch (err) {
-      setErrorBanner(err.message);
+      setErrorBanner(err?.message || "Failed to rewind to node");
     }
   }
 
@@ -161,20 +183,25 @@ export default function SandboxWorkspace() {
   }
 
   const selectedNode =
-    flatNodes.find((n) => String(n._id || n.id) === String(selectedNodeId)) || null;
+    flatNodes.find((n) => String(n._id || n.id) === String(selectedNodeId)) ||
+    null;
+
+  const parentNode = selectedNode?.parentId
+    ? flatNodes.find(
+        (n) => String(n._id || n.id) === String(selectedNode.parentId)
+      ) || null
+    : null;
 
   return (
     <div className="workspace">
       <header className="topbar">
         <div className="brand-left">
-          <img
-            src="/logo.webp"
-            alt="ChronoBox logo"
-            className="brand-logo"
-          />
+          <img src="/logo.webp" alt="ChronoBox logo" className="brand-logo" />
           <div>
             <h1>ChronoBox</h1>
-            <p className="subtitle">Autonomous AI Agent Sandbox • AST Guard • Time-Travel Tree</p>
+            <p className="subtitle">
+              Autonomous AI Agent Sandbox • AST Guard • Time-Travel Tree
+            </p>
           </div>
         </div>
 
@@ -199,6 +226,7 @@ export default function SandboxWorkspace() {
       <main className="grid-main">
         <ExecutionTree
           treeRoot={treeRoot}
+          nodes={flatNodes}
           selectedNodeId={selectedNodeId}
           currentNodeId={session?.currentNodeId}
           onSelectNode={(n) => setSelectedNodeId(String(n._id || n.id))}
@@ -206,7 +234,7 @@ export default function SandboxWorkspace() {
           isRunning={isRunning}
         />
 
-        <StateInspector node={selectedNode} diff={diff} />
+        <StateInspector node={selectedNode} parentNode={parentNode} diff={diff} />
 
         <LiveTerminal logs={logs} liveChunks={liveChunks} />
       </main>

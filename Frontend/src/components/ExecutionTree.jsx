@@ -29,9 +29,9 @@ function TreeNodeBranch({
   if (!node) return null;
 
   const id = String(node._id || node.id);
-  const isSelected = id === String(selectedNodeId);
-  const isCurrent = id === String(currentNodeId);
-  const isBlocked = node.astResult && node.astResult.safe === false;
+  const isSelected = selectedNodeId != null && id === String(selectedNodeId);
+  const isCurrent = currentNodeId != null && id === String(currentNodeId);
+  const isBlocked = Boolean(node.astResult && node.astResult.safe === false);
 
   return (
     <div className="tree-branch">
@@ -41,7 +41,7 @@ function TreeNodeBranch({
         } ${isCurrent ? "current" : ""} ${
           activePathIds.has(id) ? "active-branch" : ""
         } ${isBlocked ? "blocked" : ""}`}
-        onClick={() => onSelectNode(node)}
+        onClick={() => onSelectNode?.(node)}
       >
         <div className="node-top">
           <span className="node-phase">{node.phase}</span>
@@ -60,7 +60,7 @@ function TreeNodeBranch({
             disabled={isRunning || isCurrent}
             onClick={(e) => {
               e.stopPropagation();
-              onRewindNode(id);
+              onRewindNode?.(id);
             }}
           >
             Rewind Here
@@ -70,9 +70,9 @@ function TreeNodeBranch({
 
       {Array.isArray(node.children) && node.children.length > 0 && (
         <div className="tree-children">
-          {node.children.map((child) => (
+          {node.children.map((child, idx) => (
             <TreeNodeBranch
-              key={String(child._id || child.id)}
+              key={String(child?._id || child?.id || `${id}-${idx}`)}
               node={child}
               selectedNodeId={selectedNodeId}
               currentNodeId={currentNodeId}
@@ -107,10 +107,10 @@ export default function ExecutionTree({
     const pathSet = new Set();
     let cursorId = currentNodeId ? String(currentNodeId) : null;
 
-    while (cursorId && nodeMap.has(cursorId)) {
+    while (cursorId && nodeMap.has(cursorId) && !pathSet.has(cursorId)) {
       pathSet.add(cursorId);
       const curr = nodeMap.get(cursorId);
-      cursorId = curr.parentId ? String(curr.parentId) : null;
+      cursorId = curr?.parentId ? String(curr.parentId) : null;
     }
 
     return { nodeMap, activePathIds: pathSet };

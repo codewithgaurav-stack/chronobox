@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { StateNode } from "../models/StateNode.js";
 import { AgentLog } from "../models/AgentLog.js";
 import { getTreeBySession, rewindToNode } from "../stateTree/snapshotTree.js";
@@ -48,9 +49,19 @@ export async function timeTravelRewind(req, res, next) {
 export async function getNodeDiff(req, res, next) {
   try {
     const { fromNodeId, toNodeId } = req.query;
+
+    const validFromId =
+      fromNodeId && mongoose.isValidObjectId(String(fromNodeId))
+        ? String(fromNodeId)
+        : null;
+    const validToId =
+      toNodeId && mongoose.isValidObjectId(String(toNodeId))
+        ? String(toNodeId)
+        : null;
+
     const [fromNode, toNode] = await Promise.all([
-      fromNodeId ? StateNode.findById(fromNodeId).lean() : null,
-      toNodeId ? StateNode.findById(toNodeId).lean() : null,
+      validFromId ? StateNode.findById(validFromId).lean() : null,
+      validToId ? StateNode.findById(validToId).lean() : null,
     ]);
 
     res.json({

@@ -11,10 +11,23 @@ Autonomous AI Agent Sandbox with Pre-Execution AST Security Filtering, Token Buc
 - **Frontend (React + Vite):**
   - Interactive **Time-Travel State Tree**, **State Inspector** (code, AST violations, stdout/stderr, parent diff), **Live Terminal**, and **AST/Sandbox Presets**.
 
+## Environment Variables
+- **Backend (`Backend/.env`):** `PORT`, `MONGO_URI`, `CLIENT_URL` (comma-separated allowed origins), `GEMINI_API_KEY`
+- **Frontend (`Frontend/.env`):** `VITE_API_URL`, `VITE_WS_URL`
+
 ## Setup & Run
 1. **Backend:**
    ```bash
    cd Backend
    npm install
-   copy .env.example .env
+   cp .env.example .env   # or `copy .env.example .env` on Windows CMD
    npm run dev
+   ```
+
+2. **Frontend:**
+   ```bash
+   cd Frontend
+   npm install
+   cp .env.example .env   # or `copy .env.example .env` on Windows CMD
+   npm run dev
+   ```

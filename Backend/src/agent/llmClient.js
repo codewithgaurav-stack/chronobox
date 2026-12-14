@@ -52,7 +52,7 @@ Respond ONLY with valid JSON (no markdown fences) matching one of:
     })),
   });
 
-  const model = "gemini-3.5-flash-lite";
+  const model = String(env.geminiModel || "gemini-3.5-flash-lite").trim();
   const endpoint = new URL(
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`
   );
@@ -64,7 +64,10 @@ Respond ONLY with valid JSON (no markdown fences) matching one of:
     body: JSON.stringify({
       system_instruction: { parts: [{ text: systemPrompt }] },
       contents: [{ role: "user", parts: [{ text: userPayload }] }],
-      generationConfig: { temperature: 0.2 },
+      generationConfig: {
+        temperature: 0.2,
+        responseMimeType: "application/json",
+      },
     }),
   });
 
